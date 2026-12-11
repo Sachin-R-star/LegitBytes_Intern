@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+build/
+coverage/
+.env
+.env.local
+backend/.env
+frontend/.env.local
+backend/tmp/
+uploads/
+*.log
+.DS_Store
+Thumbs.db

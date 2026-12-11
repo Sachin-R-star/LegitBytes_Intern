@@ -1,0 +1,77 @@
+rules:
+  - id: nodejs.security.sql-injection-template-literal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Possible SQL injection via template literal or string concatenation in database query. Use parameterized queries instead.
+    metadata:
+      cwe:
+        - "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query(`...${$VAR}...`, ...)
+          - pattern: $DB.query("..." + $VAR + "...", ...)
+          - pattern: $DB.query("..." + $VAR, ...)
+
+  - id: nodejs.security.command-injection-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Unsanitized input passed to child_process.exec/execSync can allow OS command injection. Use execFile or spawn with an argument array.
+    metadata:
+      cwe:
+        - "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+    patterns:
+      - pattern-either:
+          - pattern: child_process.exec($CMD, ...)
+          - pattern: child_process.execSync($CMD, ...)
+          - pattern: exec(`...${$VAR}...`, ...)
+          - pattern: exec("..." + $VAR, ...)
+          - pattern: execSync(`...${$VAR}...`, ...)
+
+  - id: nodejs.security.hardcoded-secret-assignment
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Potential hardcoded credential or API secret detected in source code. Load secrets from environment variables.
+    metadata:
+      cwe:
+        - "CWE-798: Use of Hard-coded Credentials"
+    patterns:
+      - pattern-either:
+          - pattern: const $KEY = "..."
+          - pattern: let $KEY = "..."
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i).*(secret|api_?key|password|token|jwt_?secret|private_?key).*
+
+  - id: nodejs.security.eval-usage
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Dynamic code execution with eval() or new Function() can lead to arbitrary code execution.
+    metadata:
+      cwe:
+        - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+
+  - id: nodejs.security.express-path-traversal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: File path constructed from user input without canonical path validation may allow directory traversal.
+    metadata:
+      cwe:
+        - "CWE-22: Improper Limitation of a Pathname to a Restricted Directory"
+    patterns:
+      - pattern-either:
+          - pattern: fs.readFileSync(path.join(..., $REQ.$PROP), ...)
+          - pattern: fs.readFile(path.join(..., $REQ.$PROP), ...)
+          - pattern: res.sendFile(path.join(..., $REQ.$PROP), ...)
+
+  - id: nodejs.security.insecure-random-math
+    languages: [javascript, typescript]
+    severity: INFO
+    message: Math.random() is not cryptographically secure. Use crypto.randomBytes() or crypto.randomUUID() for tokens or security-sensitive identifiers.
+    metadata:
+      cwe:
+        - "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator"
+    pattern: Math.random()
