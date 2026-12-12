@@ -33,6 +33,8 @@ export default function ScanDetailPage({
   });
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
 
@@ -40,7 +42,8 @@ export default function ScanDetailPage({
   const [statusFilter, setStatusFilter] = useState('All');
   const [fileQuery, setFileQuery] = useState('');
 
-  const loadScanData = useCallback(async () => {
+  const loadScanData = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
     try {
       const [detail, list] = await Promise.all([
         fetchScanDetail(id),
@@ -53,23 +56,25 @@ export default function ScanDetailPage({
       setScan(detail.scan);
       setSeverityCounts(detail.severity_counts);
       setFindings(list.findings);
+      setLastUpdated(new Date());
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load scan.');
     } finally {
       setLoading(false);
+      if (isManual) setRefreshing(false);
     }
   }, [id, severityFilter, statusFilter, fileQuery]);
 
   useEffect(() => {
-    loadScanData();
+    loadScanData(false);
   }, [loadScanData]);
 
   useEffect(() => {
     if (!scan) return;
     const isRunning = scan.status === 'Pending' || scan.status === 'Running';
     if (!isRunning) return;
-    const timer = setInterval(loadScanData, 2000);
+    const timer = setInterval(() => loadScanData(false), 2000);
     return () => clearInterval(timer);
   }, [scan, loadScanData]);
 
@@ -110,8 +115,17 @@ export default function ScanDetailPage({
 
   if (!scan) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        {error || 'Scan not found.'}
+      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800 space-y-3">
+        <p>{error || 'Scan not found.'}</p>
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={() => loadScanData(true)}
+          className="inline-flex items-center gap-1.5 rounded-md bg-rose-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-800 disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          {refreshing ? 'Retrying...' : 'Retry'}
+        </button>
       </div>
     );
   }
@@ -145,14 +159,22 @@ export default function ScanDetailPage({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={loadScanData}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2.5">
+          {lastUpdated && (
+            <span className="hidden sm:inline text-[11px] text-slate-400">
+              Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={() => loadScanData(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {scan.status === 'Failed' && (

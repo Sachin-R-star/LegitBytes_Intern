@@ -28,6 +28,8 @@ import { FindingDrawer } from '@/components/FindingDrawer';
 export default function DashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
 
@@ -35,25 +37,28 @@ export default function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [fileQuery, setFileQuery] = useState<string>('');
 
-  const loadStats = useCallback(async () => {
+  const loadStats = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
     try {
       const data = await fetchDashboardStats();
       setStats(data);
+      setLastUpdated(new Date());
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard.');
     } finally {
       setLoading(false);
+      if (isManual) setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadStats();
+    loadStats(false);
   }, [loadStats]);
 
   useEffect(() => {
     if (!stats || stats.totals.active_scans === 0) return;
-    const timer = setInterval(loadStats, 3000);
+    const timer = setInterval(() => loadStats(false), 3000);
     return () => clearInterval(timer);
   }, [stats, loadStats]);
 
@@ -144,11 +149,12 @@ export default function DashboardPage() {
         </p>
         <button
           type="button"
-          onClick={loadStats}
-          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+          disabled={refreshing}
+          onClick={() => loadStats(true)}
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Retry Connection
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          {refreshing ? 'Retrying...' : 'Retry Connection'}
         </button>
       </div>
     );
@@ -180,13 +186,19 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          {lastUpdated && (
+            <span className="hidden sm:inline text-[11px] text-slate-400">
+              Updated {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+            </span>
+          )}
           <button
             type="button"
-            onClick={loadStats}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+            disabled={refreshing}
+            onClick={() => loadStats(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-60"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
           <Link
             href="/projects"
