@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Upload } from 'lucide-react';
+import { ArrowLeft, Play } from 'lucide-react';
 import {
   fetchProjectDetail,
   formatBytes,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/api';
 import type { Project, Scan } from '@/lib/types';
 import { ScanStatusBadge } from '@/components/StatusBadges';
+import { ZipDropzone } from '@/components/ZipDropzone';
 
 export default function ProjectDetailPage({
   params,
@@ -78,15 +79,17 @@ export default function ProjectDetailPage({
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-        Loading project details...
+      <div className="space-y-4">
+        <div className="h-8 w-56 rounded bg-slate-200 animate-pulse" />
+        <div className="h-44 rounded-xl border border-slate-200 bg-white animate-pulse" />
+        <div className="h-64 rounded-xl border border-slate-200 bg-white animate-pulse" />
       </div>
     );
   }
 
   if (!project) {
     return (
-      <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
         {error || 'Project not found.'}
       </div>
     );
@@ -102,54 +105,47 @@ export default function ProjectDetailPage({
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to projects
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-slate-900">{project.name}</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+          {project.name}
+        </h1>
         {project.description && (
           <p className="mt-1 text-sm text-slate-600">{project.description}</p>
         )}
       </div>
 
       {error && (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
           {error}
         </div>
       )}
 
-      {/* Upload Form */}
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
+      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-slate-900">Run New Semgrep Scan</h2>
         <p className="mt-0.5 text-xs text-slate-500">
           Upload a ZIP archive containing your Node.js source code. Extraction enforces
-          path-traversal and archive size limits.
+          zip-slip and size limits.
         </p>
 
-        <form onSubmit={handleUpload} className="mt-4 flex flex-wrap items-center gap-3">
-          <label className="flex flex-1 min-w-[240px] cursor-pointer items-center justify-between rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-2.5 text-xs text-slate-700 hover:border-slate-400">
-            <span className="truncate">
-              {selectedFile
-                ? `${selectedFile.name} (${formatBytes(selectedFile.size)})`
-                : 'Select .zip archive (max 25 MB)'}
-            </span>
-            <Upload className="ml-2 h-4 w-4 shrink-0 text-slate-500" />
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              className="hidden"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={uploading || !selectedFile}
-            className="rounded-md bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-          >
-            {uploading ? 'Uploading...' : 'Start Scan'}
-          </button>
+        <form onSubmit={handleUpload} className="mt-4 space-y-3">
+          <ZipDropzone
+            id="scan-zip"
+            file={selectedFile}
+            onFileSelect={setSelectedFile}
+          />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={uploading || !selectedFile}
+              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
+            >
+              <Play className="h-3.5 w-3.5" />
+              {uploading ? 'Uploading...' : 'Start Async Scan'}
+            </button>
+          </div>
         </form>
       </section>
 
-      {/* Scan History */}
-      <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-slate-900">
             Scan History ({scans.length})
@@ -163,7 +159,7 @@ export default function ProjectDetailPage({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
                 <tr>
                   <th className="px-5 py-2.5">Archive</th>
                   <th className="px-5 py-2.5">Size</th>
@@ -175,7 +171,7 @@ export default function ProjectDetailPage({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {scans.map((scan) => (
-                  <tr key={scan.id} className="hover:bg-slate-50/70">
+                  <tr key={scan.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="px-5 py-3 font-mono text-xs text-slate-800">
                       {scan.original_filename}
                     </td>
@@ -190,7 +186,7 @@ export default function ProjectDetailPage({
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-3 tabular-nums text-slate-700">
+                    <td className="px-5 py-3 tabular-nums font-medium text-slate-700">
                       {scan.findings_count}
                     </td>
                     <td className="px-5 py-3 text-xs text-slate-500">
@@ -199,7 +195,7 @@ export default function ProjectDetailPage({
                     <td className="px-5 py-3 text-right">
                       <Link
                         href={`/scans/${scan.id}`}
-                        className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-100"
+                        className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50"
                       >
                         View findings
                       </Link>

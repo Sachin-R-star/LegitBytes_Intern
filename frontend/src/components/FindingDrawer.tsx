@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, RefreshCw, ShieldAlert, Sparkles, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Terminal,
+  X,
+} from 'lucide-react';
 import { generateAiInsight, updateFindingStatus } from '@/lib/api';
 import type { Finding, FindingStatus } from '@/lib/types';
 import { CodeDiff } from './CodeDiff';
@@ -26,6 +34,15 @@ export function FindingDrawer({
     setLocalError(null);
     setAiLoading(false);
   }, [finding?.id]);
+
+  useEffect(() => {
+    if (!finding) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [finding, onClose]);
 
   if (!finding) {
     return null;
@@ -76,24 +93,28 @@ export function FindingDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[1px]">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
       <div
         className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl border-l border-slate-200"
         role="dialog"
         aria-label="Finding details"
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50/70 px-6 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <SeverityBadge severity={finding.severity} />
-              <span className="truncate font-mono text-xs text-slate-500">
+              <span className="truncate rounded bg-slate-200/70 px-2 py-0.5 font-mono text-[11px] text-slate-600">
                 {finding.rule_id}
               </span>
             </div>
-            <h2 className="mt-1.5 text-lg font-semibold text-slate-900">
+            <h2 className="mt-2 text-lg font-semibold text-slate-900 leading-snug">
               {finding.title}
             </h2>
-            <p className="mt-0.5 font-mono text-xs text-slate-600">
+            <p className="mt-1 font-mono text-xs text-slate-600">
               {finding.file_path}:{finding.line_number}
               {finding.end_line > finding.line_number ? `-${finding.end_line}` : ''}
             </p>
@@ -102,7 +123,7 @@ export function FindingDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-md p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
             aria-label="Close drawer"
           >
             <X className="h-5 w-5" />
@@ -116,39 +137,60 @@ export function FindingDrawer({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-            <div className="text-xs text-slate-600">
-              <span className="font-medium text-slate-800">Finding Status</span>
-              <span className="ml-2 text-slate-500">
-                Track remediation progress for this issue
-              </span>
+          {/* Remediation Status Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <div>
+              <div className="text-xs font-semibold text-slate-800">Triage Status</div>
+              <div className="text-[11px] text-slate-500">
+                Update resolution state for this finding
+              </div>
             </div>
-            <select
-              value={finding.status}
-              disabled={updatingStatus}
-              onChange={(e) => handleStatusChange(e.target.value as FindingStatus)}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
-            >
-              <option value="Open">Open</option>
-              <option value="Resolved">Resolved</option>
-              <option value="Ignored">Ignored</option>
-            </select>
+            <div className="flex items-center gap-2">
+              {(['Open', 'Resolved', 'Ignored'] as FindingStatus[]).map((st) => {
+                const active = finding.status === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={() => handleStatusChange(st)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium border transition-colors ${
+                      active
+                        ? st === 'Resolved'
+                          ? 'border-emerald-600 bg-emerald-600 text-white'
+                          : st === 'Ignored'
+                          ? 'border-slate-700 bg-slate-700 text-white'
+                          : 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Semgrep Finding
-            </h3>
+          {/* Semgrep Output */}
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <Terminal className="h-3.5 w-3.5" />
+              Semgrep Detection
+            </div>
             <p className="text-sm leading-relaxed text-slate-700">
               {finding.description}
             </p>
 
             {finding.code_snippet && (
-              <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
-                <div className="border-b border-slate-800 px-3 py-1.5 font-mono text-[11px] text-slate-400">
-                  {finding.file_path}
+              <div className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950 shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/70 px-3.5 py-2 font-mono text-[11px] text-slate-400">
+                  <span>{finding.file_path}</span>
+                  <span>
+                    Line {finding.line_number}
+                    {finding.end_line > finding.line_number ? `–${finding.end_line}` : ''}
+                  </span>
                 </div>
-                <div className="overflow-x-auto py-2 font-mono text-xs leading-5">
+                <div className="overflow-x-auto py-2.5 font-mono text-xs leading-5">
                   {snippetLines.map((line, i) => {
                     const lineNum = startLine + i;
                     const isFlagged =
@@ -156,11 +198,13 @@ export function FindingDrawer({
                     return (
                       <div
                         key={i}
-                        className={`flex px-3 whitespace-pre ${
-                          isFlagged ? 'bg-rose-950/60 text-rose-100' : 'text-slate-300'
+                        className={`flex px-3.5 whitespace-pre ${
+                          isFlagged
+                            ? 'border-l-2 border-rose-500 bg-rose-950/60 text-rose-100'
+                            : 'border-l-2 border-transparent text-slate-300'
                         }`}
                       >
-                        <span className="w-10 shrink-0 select-none text-right pr-3 text-slate-500">
+                        <span className="w-9 shrink-0 select-none text-right pr-3 text-slate-500">
                           {lineNum}
                         </span>
                         <span>{line || ' '}</span>
@@ -172,12 +216,13 @@ export function FindingDrawer({
             )}
           </section>
 
+          {/* AI Analysis & Fix */}
           <section className="space-y-4 border-t border-slate-200 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Sparkles className="h-4 w-4 text-slate-700" />
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  AI Explanation & Suggested Fix
+                  AI Explanation &amp; Remediation
                 </h3>
               </div>
 
@@ -186,7 +231,7 @@ export function FindingDrawer({
                   type="button"
                   disabled={aiLoading}
                   onClick={() => handleTriggerAi('explain', true)}
-                  className="inline-flex items-center gap-1.5 rounded border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   <RefreshCw className={`h-3 w-3 ${aiLoading ? 'animate-spin' : ''}`} />
                   Regenerate
@@ -194,36 +239,42 @@ export function FindingDrawer({
               )}
             </div>
 
-            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+            <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
               <span>
-                AI-generated guidance requires human review. Suggested fixes never modify
-                your uploaded source code automatically.
+                AI-generated analysis requires human review. Suggested fixes never modify
+                your uploaded source files automatically.
               </span>
             </div>
 
             {aiLoading ? (
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-600">
-                Generating security explanation and code fix...
+              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-5">
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  Analyzing redacted snippet and generating code diff...
+                </div>
+                <div className="h-3 w-4/5 rounded bg-slate-200 animate-pulse" />
+                <div className="h-3 w-3/5 rounded bg-slate-200 animate-pulse" />
+                <div className="h-20 w-full rounded bg-slate-200 animate-pulse" />
               </div>
             ) : finding.ai_status === 'Completed' ? (
               <div className="space-y-4">
                 <div className="grid gap-3">
                   <div className="rounded-lg border border-slate-200 bg-white p-4">
-                    <div className="text-xs font-semibold text-slate-500">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                       What this vulnerability is
                     </div>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-800">
+                    <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
                       {finding.ai_explanation}
                     </p>
                   </div>
 
                   {finding.why_dangerous && (
                     <div className="rounded-lg border border-slate-200 bg-white p-4">
-                      <div className="text-xs font-semibold text-slate-500">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                         Why this code is dangerous here
                       </div>
-                      <p className="mt-1 text-sm leading-relaxed text-slate-800">
+                      <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
                         {finding.why_dangerous}
                       </p>
                     </div>
@@ -231,22 +282,22 @@ export function FindingDrawer({
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     {finding.attack_scenario && (
-                      <div className="rounded-lg border border-slate-200 bg-white p-4">
-                        <div className="text-xs font-semibold text-slate-500">
+                      <div className="rounded-lg border border-slate-200 border-l-2 border-l-amber-500 bg-white p-4">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                           Attack scenario
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
                           {finding.attack_scenario}
                         </p>
                       </div>
                     )}
 
                     {finding.impact && (
-                      <div className="rounded-lg border border-slate-200 bg-white p-4">
-                        <div className="text-xs font-semibold text-slate-500">
+                      <div className="rounded-lg border border-slate-200 border-l-2 border-l-rose-500 bg-white p-4">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                           Potential impact
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
                           {finding.impact}
                         </p>
                       </div>
@@ -255,9 +306,22 @@ export function FindingDrawer({
                 </div>
 
                 {finding.ai_suggested_fix && (
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-700">
-                      Proposed Fix
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-semibold text-slate-800">
+                        Proposed Code Fix
+                      </div>
+                      {finding.status !== 'Resolved' && (
+                        <button
+                          type="button"
+                          disabled={updatingStatus}
+                          onClick={() => handleStatusChange('Resolved')}
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Mark Resolved
+                        </button>
+                      )}
                     </div>
                     {finding.fix_rationale && (
                       <p className="text-xs leading-relaxed text-slate-600">
@@ -273,7 +337,7 @@ export function FindingDrawer({
 
                 {finding.ai_provider && (
                   <p className="text-[11px] text-slate-400 font-mono">
-                    Model: {finding.ai_provider} / {finding.ai_model}
+                    Generated via {finding.ai_provider} ({finding.ai_model})
                   </p>
                 )}
               </div>
@@ -301,9 +365,10 @@ export function FindingDrawer({
                 </button>
               </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center space-y-3">
+              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center space-y-3">
                 <p className="text-sm text-slate-600">
-                  No AI insight has been generated for this finding yet.
+                  Generate a plain-language explanation and before/after code diff for this
+                  finding.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button

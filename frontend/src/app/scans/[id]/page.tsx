@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, RefreshCw, Search } from 'lucide-react';
 import {
   fetchScanDetail,
   fetchScanFindings,
@@ -65,7 +65,6 @@ export default function ScanDetailPage({
     loadScanData();
   }, [loadScanData]);
 
-  // Poll while scan is in progress or while background AI enrichment is populating
   useEffect(() => {
     if (!scan) return;
     const isRunning = scan.status === 'Pending' || scan.status === 'Running';
@@ -97,19 +96,27 @@ export default function ScanDetailPage({
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-        Loading scan results...
+      <div className="space-y-5">
+        <div className="h-10 w-64 rounded bg-slate-200 animate-pulse" />
+        <div className="grid gap-4 sm:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="h-24 rounded-xl border border-slate-200 bg-white animate-pulse" />
+          ))}
+        </div>
+        <div className="h-64 rounded-xl border border-slate-200 bg-white animate-pulse" />
       </div>
     );
   }
 
   if (!scan) {
     return (
-      <div className="rounded-lg border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
         {error || 'Scan not found.'}
       </div>
     );
   }
+
+  const isRunning = scan.status === 'Pending' || scan.status === 'Running';
 
   return (
     <div className="space-y-6">
@@ -128,7 +135,7 @@ export default function ScanDetailPage({
             </h1>
             <ScanStatusBadge status={scan.status} />
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+          <div className="mt-1.5 flex flex-wrap items-center gap-4 text-xs text-slate-500">
             <span>Size: {formatBytes(scan.file_size_bytes)}</span>
             <span>Config: {scan.semgrep_config}</span>
             <span>Submitted: {formatRelativeTime(scan.created_at)}</span>
@@ -141,7 +148,7 @@ export default function ScanDetailPage({
         <button
           type="button"
           onClick={loadScanData}
-          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm hover:bg-slate-50"
         >
           <RefreshCw className="h-3.5 w-3.5" />
           Refresh
@@ -149,7 +156,7 @@ export default function ScanDetailPage({
       </div>
 
       {scan.status === 'Failed' && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           <div className="font-semibold">Scan failed</div>
           <p className="mt-1 font-mono text-xs text-rose-700">
             {scan.error_message || 'Semgrep exited unexpectedly.'}
@@ -157,43 +164,83 @@ export default function ScanDetailPage({
         </div>
       )}
 
-      {(scan.status === 'Pending' || scan.status === 'Running') && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-          Scan is currently <span className="font-semibold">{scan.status}</span>. Results
-          will appear automatically when Semgrep finishes.
+      {isRunning && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-blue-900">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+            <span>
+              {scan.status === 'Pending'
+                ? 'Queued for extraction and Semgrep analysis...'
+                : 'Running Semgrep static security analysis...'}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-[11px] font-medium">
+            <div className="flex items-center gap-1.5 text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Archive uploaded
+            </div>
+            <div
+              className={`flex items-center gap-1.5 ${
+                scan.status === 'Running' ? 'text-blue-700' : 'text-slate-400'
+              }`}
+            >
+              <Loader2
+                className={`h-3.5 w-3.5 ${scan.status === 'Running' ? 'animate-spin' : ''}`}
+              />
+              Semgrep scan
+            </div>
+            <div className="text-slate-400">Findings &amp; AI enrichment</div>
+          </div>
         </div>
       )}
 
-      {/* Summary Cards */}
+      {/* Summary Cards (Clickable Severity Filters) */}
       <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <button
+          type="button"
+          onClick={() => setSeverityFilter('All')}
+          className={`rounded-xl border bg-white p-4 text-left shadow-sm transition-all ${
+            severityFilter === 'All'
+              ? 'border-slate-900 ring-1 ring-slate-900'
+              : 'border-slate-200 hover:border-slate-300'
+          }`}
+        >
           <div className="text-xs font-medium text-slate-500">Total Findings</div>
           <div className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
             {scan.findings_count}
           </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-rose-700">Error</div>
-          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
-            {severityCounts.Error}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-amber-700">Warning</div>
-          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
-            {severityCounts.Warning}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-sky-700">Info</div>
-          <div className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
-            {severityCounts.Info}
-          </div>
-        </div>
+        </button>
+
+        {(['Error', 'Warning', 'Info'] as Severity[]).map((sev) => {
+          const active = severityFilter === sev;
+          const labelColor =
+            sev === 'Error'
+              ? 'text-rose-700'
+              : sev === 'Warning'
+              ? 'text-amber-700'
+              : 'text-sky-700';
+          return (
+            <button
+              key={sev}
+              type="button"
+              onClick={() => setSeverityFilter(active ? 'All' : sev)}
+              className={`rounded-xl border bg-white p-4 text-left shadow-sm transition-all ${
+                active
+                  ? 'border-slate-900 ring-1 ring-slate-900'
+                  : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className={`text-xs font-medium ${labelColor}`}>{sev}</div>
+              <div className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
+                {severityCounts[sev]}
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Findings Table */}
-      <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-slate-900">
             Detected Vulnerabilities ({findings.length})
@@ -244,11 +291,11 @@ export default function ScanDetailPage({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium text-slate-500">
                 <tr>
                   <th className="px-5 py-2.5">Severity</th>
-                  <th className="px-5 py-2.5">Title & Rule ID</th>
-                  <th className="px-5 py-2.5">File & Line</th>
+                  <th className="px-5 py-2.5">Title &amp; Rule ID</th>
+                  <th className="px-5 py-2.5">File &amp; Line</th>
                   <th className="px-5 py-2.5">AI Insight</th>
                   <th className="px-5 py-2.5">Status</th>
                   <th className="px-5 py-2.5 text-right">Inspect</th>
@@ -256,42 +303,54 @@ export default function ScanDetailPage({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {findings.map((finding) => (
-                  <tr key={finding.id} className="hover:bg-slate-50/80">
-                    <td className="px-5 py-3 align-top">
+                  <tr
+                    key={finding.id}
+                    onClick={() => setSelectedFinding(finding)}
+                    className="cursor-pointer hover:bg-slate-50/90 transition-colors"
+                  >
+                    <td className="px-5 py-3.5 align-top">
                       <SeverityBadge severity={finding.severity} />
                     </td>
-                    <td className="px-5 py-3 align-top max-w-sm">
+                    <td className="px-5 py-3.5 align-top max-w-sm">
                       <div className="font-medium text-slate-900">{finding.title}</div>
                       <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
                         {finding.rule_id}
                       </div>
                     </td>
-                    <td className="px-5 py-3 align-top font-mono text-xs text-slate-700">
-                      {finding.file_path}:{finding.line_number}
+                    <td className="px-5 py-3.5 align-top">
+                      <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
+                        {finding.file_path}:{finding.line_number}
+                      </span>
                     </td>
-                    <td className="px-5 py-3 align-top">
+                    <td className="px-5 py-3.5 align-top">
                       <AiStatusBadge status={finding.ai_status} />
                     </td>
-                    <td className="px-5 py-3 align-top">
+                    <td
+                      className="px-5 py-3.5 align-top"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <select
                         value={finding.status}
                         onChange={(e) =>
                           handleStatusChange(finding, e.target.value as FindingStatus)
                         }
-                        className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-slate-900 focus:outline-none"
+                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-slate-900 focus:outline-none"
                       >
                         <option value="Open">Open</option>
                         <option value="Resolved">Resolved</option>
                         <option value="Ignored">Ignored</option>
                       </select>
                     </td>
-                    <td className="px-5 py-3 align-top text-right">
+                    <td className="px-5 py-3.5 align-top text-right">
                       <button
                         type="button"
-                        onClick={() => setSelectedFinding(finding)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedFinding(finding);
+                        }}
                         className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-100"
                       >
-                        Open AI & Diff
+                        Open AI &amp; Diff
                       </button>
                     </td>
                   </tr>
