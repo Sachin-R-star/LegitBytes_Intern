@@ -14,7 +14,7 @@ services:
       - key: DATABASE_SSL
         value: "true"
       - key: CORS_ORIGIN
-        value: https://your-vercel-app.vercel.app
+        value: https://legit-bytes-intern-eosin.vercel.app
       - key: SEMGREP_CONFIG
         value: p/javascript p/nodejs
       - key: AI_PROVIDER
