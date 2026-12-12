@@ -30,8 +30,7 @@ const config = {
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
 
   openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
-  openrouterModel:
-    process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free',
+  openrouterModel: process.env.OPENROUTER_MODEL || 'openrouter/free',
   openrouterSiteUrl: process.env.OPENROUTER_SITE_URL || 'http://localhost:3000',
   openrouterAppName: process.env.OPENROUTER_APP_NAME || 'CodeScan',
 };

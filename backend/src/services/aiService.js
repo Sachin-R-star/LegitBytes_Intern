@@ -176,11 +176,30 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const OPENROUTER_FALLBACK_MODELS = [
+  'google/gemma-4-26b-a4b-it:free',
+  'openrouter/free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
+];
+
 async function callProviderWithRetry(systemPrompt, userPrompt, providerCfg) {
   const maxAttempts = Math.max(1, config.aiMaxRetries);
   let lastError;
+  let usedModel = providerCfg.model;
+
+  const openrouterCandidates =
+    providerCfg.provider === 'openrouter'
+      ? Array.from(new Set([providerCfg.model, ...OPENROUTER_FALLBACK_MODELS]))
+      : [providerCfg.model];
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const currentModel =
+      providerCfg.provider === 'openrouter'
+        ? openrouterCandidates[Math.min(attempt - 1, openrouterCandidates.length - 1)]
+        : providerCfg.model;
+    usedModel = currentModel;
+
     try {
       const rawText =
         providerCfg.provider === 'openrouter'
@@ -188,30 +207,32 @@ async function callProviderWithRetry(systemPrompt, userPrompt, providerCfg) {
               systemPrompt,
               userPrompt,
               providerCfg.apiKey,
-              providerCfg.model
+              currentModel
             )
           : await callGemini(
               systemPrompt,
               userPrompt,
               providerCfg.apiKey,
-              providerCfg.model
+              currentModel
             );
 
       const parsedJson = extractJsonObject(rawText);
-      return aiOutputSchema.parse(parsedJson);
+      const validated = aiOutputSchema.parse(parsedJson);
+      return { validated, usedModel };
     } catch (err) {
       lastError = err;
       const retryable =
+        err.status === 404 ||
         err.status === 429 ||
         err.status === 503 ||
         err.status === 502 ||
-        /timed out|fetch failed|ECONNRESET/i.test(err.message);
+        /timed out|fetch failed|ECONNRESET|JSON/i.test(err.message);
 
       if (!retryable || attempt === maxAttempts) {
         break;
       }
 
-      const backoffMs = Math.min(8000, 1000 * 2 ** (attempt - 1));
+      const backoffMs = err.status === 404 ? 200 : Math.min(8000, 1000 * 2 ** (attempt - 1));
       await sleep(backoffMs);
     }
   }
@@ -371,7 +392,7 @@ async function generateOrGetInsight(findingId, options = {}) {
         redactedMessage,
         redactedSnippet
       );
-      const validated = await callProviderWithRetry(
+      const { validated, usedModel } = await callProviderWithRetry(
         systemPrompt,
         userPrompt,
         providerCfg
@@ -380,7 +401,7 @@ async function generateOrGetInsight(findingId, options = {}) {
       const saved = await upsertInsightRecord(findingId, {
         cache_key: cacheKey,
         provider: providerCfg.provider,
-        model: providerCfg.model,
+        model: usedModel,
         status: 'Completed',
         explanation: validated.explanation,
         why_dangerous: validated.why_dangerous,

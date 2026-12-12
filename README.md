@@ -40,7 +40,7 @@ Key variables:
 | `GEMINI_API_KEY` | Google AI Studio key | — |
 | `GEMINI_MODEL` | Gemini model ID | `gemini-2.0-flash` |
 | `OPENROUTER_API_KEY` | OpenRouter API key | — |
-| `OPENROUTER_MODEL` | OpenRouter `:free` model ID | `meta-llama/llama-3.3-70b-instruct:free` |
+| `OPENROUTER_MODEL` | OpenRouter `:free` model ID | `openrouter/free` |
 
 > **Offline / local rules note:** If running without internet access to the Semgrep Registry, set `SEMGREP_CONFIG=./rules/nodejs-security.yml` to use the bundled JavaScript/Node.js security ruleset.
 
