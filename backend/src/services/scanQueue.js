@@ -7,15 +7,47 @@ const { safeExtractZip } = require('../utils/zipExtract');
 const { runSemgrepCli, normalizeSemgrepFindings } = require('./semgrepService');
 const { enrichScanFindings } = require('./aiService');
 
+const pendingQueue = [];
+let activeWorker = false;
+
 /**
- * Queues a scan job on the next event-loop tick so HTTP upload handlers never block.
+ * Queues a scan job into an in-process FIFO queue (concurrency = 1) so
+ * HTTP upload handlers never block and multiple Semgrep runs do not OOM the host.
  */
 function enqueueScan(scanId, zipPath, workspaceRoot) {
-  setImmediate(() => {
-    processScanJob(scanId, zipPath, workspaceRoot).catch((err) => {
-      console.error(`[scanQueue] Unhandled error for scan ${scanId}:`, err);
-    });
-  });
+  pendingQueue.push({ scanId, zipPath, workspaceRoot });
+  setImmediate(drainQueue);
+}
+
+async function drainQueue() {
+  if (activeWorker) return;
+  activeWorker = true;
+
+  try {
+    while (pendingQueue.length > 0) {
+      const job = pendingQueue.shift();
+      await processScanJob(job.scanId, job.zipPath, job.workspaceRoot);
+    }
+  } finally {
+    activeWorker = false;
+  }
+}
+
+/**
+ * Marks scans left in Pending/Running from a prior crashed or restarted process as Failed.
+ */
+async function recoverStaleScans() {
+  const res = await pool.query(
+    `UPDATE scans
+     SET status = 'Failed',
+         error_message = COALESCE(error_message, 'Scan interrupted by server restart. Please re-run.'),
+         completed_at = NOW()
+     WHERE status IN ('Pending', 'Running')
+     RETURNING id`
+  );
+  if (res.rows.length > 0) {
+    console.log(`[scanQueue] Recovered ${res.rows.length} stale scan(s) on startup.`);
+  }
 }
 
 async function processScanJob(scanId, zipPath, workspaceRoot) {
@@ -54,7 +86,7 @@ async function processScanJob(scanId, zipPath, workspaceRoot) {
 
       for (const finding of findings) {
         const findingId = crypto.randomUUID();
-        insertedFindingIds.push(findingId);
+        insertedFindingIds.push({ id: findingId, severity: finding.severity });
 
         await client.query(
           `INSERT INTO findings (
@@ -98,10 +130,16 @@ async function processScanJob(scanId, zipPath, workspaceRoot) {
       client.release();
     }
 
-    // Trigger non-blocking AI enrichment after the scan is marked Completed
+    // Trigger non-blocking AI enrichment for top findings after scan completes
     if (config.aiAutoEnrich && insertedFindingIds.length > 0) {
+      const rank = { Error: 0, Warning: 1, Info: 2 };
+      const prioritizedIds = insertedFindingIds
+        .sort((a, b) => (rank[a.severity] ?? 3) - (rank[b.severity] ?? 3))
+        .slice(0, 10)
+        .map((item) => item.id);
+
       setImmediate(() => {
-        enrichScanFindings(insertedFindingIds).catch((err) => {
+        enrichScanFindings(prioritizedIds).catch((err) => {
           console.error(`[aiEnrich] Background enrichment failed for scan ${scanId}:`, err.message);
         });
       });
@@ -126,4 +164,4 @@ async function processScanJob(scanId, zipPath, workspaceRoot) {
   }
 }
 
-module.exports = { enqueueScan, processScanJob };
+module.exports = { enqueueScan, processScanJob, recoverStaleScans };

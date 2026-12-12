@@ -1,6 +1,7 @@
 const config = require('./config');
 const { pool } = require('./db/pool');
 const { migrate } = require('../db/migrate');
+const { recoverStaleScans } = require('./services/scanQueue');
 const { createApp } = require('./app');
 
 async function start() {
@@ -11,6 +12,8 @@ async function start() {
     if (process.env.AUTO_MIGRATE !== 'false') {
       await migrate();
     }
+
+    await recoverStaleScans();
   } catch (err) {
     console.error('Failed to initialize PostgreSQL:', err.message);
     process.exit(1);

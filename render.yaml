@@ -16,7 +16,7 @@ services:
       - key: CORS_ORIGIN
         value: https://legit-bytes-intern-eosin.vercel.app
       - key: SEMGREP_CONFIG
-        value: p/javascript p/nodejs
+        value: ./rules/nodejs-security.yml
       - key: AI_PROVIDER
         value: openrouter
       - key: GEMINI_API_KEY

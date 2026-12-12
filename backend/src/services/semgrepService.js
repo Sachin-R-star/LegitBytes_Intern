@@ -54,9 +54,14 @@ function buildConfigArgs(semgrepConfig) {
     return ['--config', 'p/javascript'];
   }
 
+  const backendRoot = path.resolve(__dirname, '../..');
   const args = [];
   for (const token of tokens) {
-    args.push('--config', token);
+    const resolved =
+      token.startsWith('./') || token.startsWith('../')
+        ? path.resolve(backendRoot, token)
+        : token;
+    args.push('--config', resolved);
   }
   return args;
 }
@@ -69,6 +74,8 @@ function runSemgrepCli(targetDir, options = {}) {
   const args = [
     'scan',
     '--json',
+    '-j',
+    '1',
     '--no-git-ignore',
     '--exclude',
     'node_modules',
@@ -81,7 +88,11 @@ function runSemgrepCli(targetDir, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(semgrepBin, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, SEMGREP_SEND_METRICS: 'off' },
+      env: {
+        ...process.env,
+        SEMGREP_SEND_METRICS: 'off',
+        SEMGREP_ENABLE_VERSION_CHECK: '0',
+      },
     });
 
     let stdout = '';

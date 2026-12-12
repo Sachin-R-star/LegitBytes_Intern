@@ -11,6 +11,21 @@ rules:
           - pattern: $DB.query(`...${$VAR}...`, ...)
           - pattern: $DB.query("..." + $VAR + "...", ...)
           - pattern: $DB.query("..." + $VAR, ...)
+          - pattern: $DB.raw(`...${$VAR}...`, ...)
+
+  - id: nodejs.security.nosql-injection-unvalidated-body
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Passing raw request body or query directly into a database query can allow NoSQL injection via query operators. Validate and pick explicit fields.
+    metadata:
+      cwe:
+        - "CWE-943: Improper Neutralization of Special Elements in Data Query Logic"
+    patterns:
+      - pattern-either:
+          - pattern: $MODEL.find($REQ.body, ...)
+          - pattern: $MODEL.findOne($REQ.body, ...)
+          - pattern: $MODEL.find($REQ.query, ...)
+          - pattern: $MODEL.findOne($REQ.query, ...)
 
   - id: nodejs.security.command-injection-exec
     languages: [javascript, typescript]
@@ -26,6 +41,7 @@ rules:
           - pattern: exec(`...${$VAR}...`, ...)
           - pattern: exec("..." + $VAR, ...)
           - pattern: execSync(`...${$VAR}...`, ...)
+          - pattern: spawn($CMD, $ARGS, { ..., shell: true, ... })
 
   - id: nodejs.security.hardcoded-secret-assignment
     languages: [javascript, typescript]
@@ -38,9 +54,13 @@ rules:
       - pattern-either:
           - pattern: const $KEY = "..."
           - pattern: let $KEY = "..."
+          - pattern: var $KEY = "..."
+      - pattern-not: const $KEY = ""
+      - pattern-not: let $KEY = ""
+      - pattern-not: var $KEY = ""
       - metavariable-regex:
           metavariable: $KEY
-          regex: (?i).*(secret|api_?key|password|token|jwt_?secret|private_?key).*
+          regex: (?i).*(secret|api_?key|password|passwd|token|jwt_?secret|private_?key|auth_?key).*
 
   - id: nodejs.security.eval-usage
     languages: [javascript, typescript]
@@ -65,7 +85,70 @@ rules:
       - pattern-either:
           - pattern: fs.readFileSync(path.join(..., $REQ.$PROP), ...)
           - pattern: fs.readFile(path.join(..., $REQ.$PROP), ...)
+          - pattern: fs.readFileSync(path.join(..., $REQ.$PROP.$FIELD), ...)
+          - pattern: fs.readFile(path.join(..., $REQ.$PROP.$FIELD), ...)
           - pattern: res.sendFile(path.join(..., $REQ.$PROP), ...)
+          - pattern: res.sendFile(path.join(..., $REQ.$PROP.$FIELD), ...)
+
+  - id: nodejs.security.express-open-redirect
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Redirecting to a user-controlled URL can enable phishing attacks via open redirects. Validate against an allowlist of paths or hosts.
+    metadata:
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site"
+    patterns:
+      - pattern-either:
+          - pattern: res.redirect($REQ.$PROP)
+          - pattern: res.redirect($REQ.$PROP.$FIELD)
+
+  - id: nodejs.security.express-reflected-xss
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Sending unescaped user input directly in an HTML response or assigning to innerHTML can introduce Cross-Site Scripting (XSS).
+    metadata:
+      cwe:
+        - "CWE-79: Improper Neutralization of Input During Web Page Generation"
+    patterns:
+      - pattern-either:
+          - pattern: res.send(`...${$REQ.$PROP.$FIELD}...`)
+          - pattern: $EL.innerHTML = $VAL
+
+  - id: nodejs.security.tls-reject-unauthorized-false
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Disabling TLS certificate verification leaves connections vulnerable to man-in-the-middle attacks.
+    metadata:
+      cwe:
+        - "CWE-295: Improper Certificate Validation"
+    patterns:
+      - pattern-either:
+          - pattern: "{ rejectUnauthorized: false }"
+          - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+
+  - id: nodejs.security.weak-hash-algorithm
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: MD5 and SHA-1 are cryptographically broken for security-sensitive hashing. Use SHA-256 or bcrypt/argon2 for passwords.
+    metadata:
+      cwe:
+        - "CWE-327: Use of a Broken or Risky Cryptographic Algorithm"
+    patterns:
+      - pattern-either:
+          - pattern: crypto.createHash("md5")
+          - pattern: crypto.createHash("sha1")
+
+  - id: nodejs.security.cors-wildcard-origin
+    languages: [javascript, typescript]
+    severity: INFO
+    message: Wildcard CORS configuration allows any origin to make cross-origin requests. Restrict allowed origins in production.
+    metadata:
+      cwe:
+        - "CWE-942: Permissive Cross-domain Policy with Untrusted Domains"
+    patterns:
+      - pattern-either:
+          - pattern: cors()
+          - pattern: cors({ ..., origin: "*", ... })
 
   - id: nodejs.security.insecure-random-math
     languages: [javascript, typescript]
