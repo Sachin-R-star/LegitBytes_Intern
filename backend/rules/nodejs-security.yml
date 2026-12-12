@@ -41,7 +41,7 @@ rules:
           - pattern: exec(`...${$VAR}...`, ...)
           - pattern: exec("..." + $VAR, ...)
           - pattern: execSync(`...${$VAR}...`, ...)
-          - pattern: spawn($CMD, $ARGS, { ..., shell: true, ... })
+          - pattern: 'spawn($CMD, $ARGS, { ..., shell: true, ... })'
 
   - id: nodejs.security.hardcoded-secret-assignment
     languages: [javascript, typescript]
@@ -148,7 +148,7 @@ rules:
     patterns:
       - pattern-either:
           - pattern: cors()
-          - pattern: cors({ ..., origin: "*", ... })
+          - pattern: 'cors({ ..., origin: "*", ... })'
 
   - id: nodejs.security.insecure-random-math
     languages: [javascript, typescript]
