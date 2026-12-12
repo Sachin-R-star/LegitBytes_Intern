@@ -23,14 +23,15 @@ const config = {
 
   aiProvider: (process.env.AI_PROVIDER || 'gemini').toLowerCase(),
   aiAutoEnrich: (process.env.AI_AUTO_ENRICH || 'true').toLowerCase() !== 'false',
-  aiTimeoutMs: toInt(process.env.AI_TIMEOUT_MS, 25000),
+  aiTimeoutMs: toInt(process.env.AI_TIMEOUT_MS, 15000),
   aiMaxRetries: toInt(process.env.AI_MAX_RETRIES, 3),
 
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
 
   openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
-  openrouterModel: process.env.OPENROUTER_MODEL || 'openrouter/free',
+  openrouterModel:
+    process.env.OPENROUTER_MODEL || 'google/gemma-4-26b-a4b-it:free',
   openrouterSiteUrl: process.env.OPENROUTER_SITE_URL || 'http://localhost:3000',
   openrouterAppName: process.env.OPENROUTER_APP_NAME || 'CodeScan',
 };

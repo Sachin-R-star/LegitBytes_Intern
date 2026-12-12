@@ -26,7 +26,11 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODEL
-        value: openrouter/free
+        value: google/gemma-4-26b-a4b-it:free
+      - key: AI_TIMEOUT_MS
+        value: "15000"
+      - key: AI_MAX_RETRIES
+        value: "2"
 
 databases:
   - name: codescan-db
