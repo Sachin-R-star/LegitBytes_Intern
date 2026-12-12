@@ -18,7 +18,7 @@ services:
       - key: SEMGREP_CONFIG
         value: p/javascript p/nodejs
       - key: AI_PROVIDER
-        value: gemini
+        value: openrouter
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
